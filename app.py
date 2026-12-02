@@ -6,7 +6,7 @@ r"""
 
 启动方式（二选一）：
     双击   前端界面\启动.bat
-    命令行 D:\PycharmProjects\大模型\.venv\Scripts\python.exe 前端界面\app.py
+    命令行 python app.py
 
 然后浏览器打开 http://127.0.0.1:5000
 
@@ -32,7 +32,8 @@ import webbrowser    # 服务起来 1.5 秒后自动帮用户打开浏览器，�
 #       那里的 transformers 版本和 torch 对不上（transformers 5 要求 torch ≥ 2.6，而它是 2.1），
 #       一加载模型进程就崩（0xC0000005），浏览器只能显示 network error。
 # 解决：脚本一启动就检查"我现在是不是跑在项目 .venv 里"，不是就用 .venv 重新启动自己。
-VENV_PY = r"D:\PycharmProjects\大模型\.venv\Scripts\python.exe"  # 项目专用解释器的绝对路径（r 表示原始字符串，避免 \ 被转义）
+VENV_PY = os.path.join(os.path.dirname(os.path.abspath(__file__)),  # 项目根目录
+                        ".venv", "Scripts", "python.exe")  # 仓库自己的虚拟环境，换电脑也不用改
 
 
 def _same_file(a, b):                  # 判断两个路径是不是指向同一个东西（同一文件/同一目录）

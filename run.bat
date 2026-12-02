@@ -1,29 +1,17 @@
 @echo off
-rem ↑ 关闭命令回显：不把每条命令本身打印到窗口里，只显示真正的输出，界面更干净
-
 chcp 65001 >nul
-rem ↑ 把控制台的代码页切换成 65001（UTF-8），否则下面 echo 的中文会变成乱码
-rem ↑ >nul 表示把 chcp 自己的输出丢掉，不显示在窗口里
-
 cd /d "%~dp0"
-rem ↑ 切换到这个 bat 文件所在的目录。%~dp0 是"本批处理文件的完整路径（含反斜杠）"
-rem ↑ /d 参数允许跨盘符切换（比如从 C: 切到 D:），不加 /d 跨盘会失败
 
 echo ============================================
-rem ↑ 打印一行等号，作为标题上边框
-echo   Qwen2.5-1.5B 电影评论分类 - 前端界面
-rem ↑ 打印界面标题
+echo   Qwen2.5-1.5B 问答 - 本地前端
 echo   浏览器会自动打开 http://127.0.0.1:5000
-rem ↑ 提示用户等一下浏览器会自动打开
-echo   用完直接关掉这个黑窗口即可
-rem ↑ 告诉用户怎么退出
+echo   用完直接关掉这个窗口即可
 echo ============================================
-rem ↑ 打印下边框
 
-"%~dp0..\.venv\Scripts\python.exe" app.py
-rem ↑ 用项目自己的虚拟环境解释器运行 app.py
-rem ↑ "%~dp0.." 表示从当前目录往上退一级（即项目根目录），再进 .venv\Scripts\
-rem ↑ 用相对路径而不是写死 D:\PycharmProjects\大模型\...，这样整个项目换位置也能用
+if exist "%~dp0.venv\Scripts\python.exe" (
+    "%~dp0.venv\Scripts\python.exe" app.py
+) else (
+    python app.py
+)
 
 pause
-rem ↑ 程序退出后暂停，不让黑窗口一闪而过，方便看报错信息
