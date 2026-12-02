@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<!-- ↑ 声明这是 HTML5 文档，浏览器据此用标准模式渲染 -->
+<html lang="zh-CN">
+<!-- ↑ lang="zh-CN" 告诉浏览器这是简体中文页面，影响字体选择和"翻译提示"的判断 -->
+<head>
+  <meta charset="UTF-8">
+  <!-- ↑ 页面用 UTF-8 编码，否则中文会变乱码（这一行必须写，且要放在最前面） -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- ↑ 移动端适配：让页面宽度等于设备宽度，初始缩放 1 倍 -->
+  <title>电影评论情感分类 · Qwen2.5-1.5B</title>
+  <!-- ↑ 浏览器标签页上显示的标题 -->
+
+  <style>
+    /* ============ 颜色和尺寸变量：改这里就能整体换配色 ============ */
+    :root{
+      --bg:#f4f6fb;          /* 页面底色：很淡的蓝灰 */
+      --card:#ffffff;        /* 卡片底色：纯白 */
+      --ink:#1c2333;         /* 正文颜色：接近黑的深蓝灰，比纯黑柔和 */
+      --muted:#6b7690;       /* 次要文字：说明、提示用的灰蓝 */
+      --line:#e3e8f2;        /* 分隔线/边框颜色 */
+      --brand:#3b6ef6;       /* 主色：按钮、链接用的蓝 */
+      --brand-2:#2a56d0;     /* 主色深一档，用于按钮渐变的下半部分 */
+      --pos:#12805c;         /* "正面"标签的文字色：绿 */
+      --pos-bg:#e6f7f0;      /* "正面"标签的底色：淡绿 */
+      --neg:#c0392b;         /* "负面"标签的文字色：红 */
+      --neg-bg:#fdecea;      /* "负面"标签的底色：淡红 */
+      --neu:#5a6478;         /* "中立"标签的文字色：灰 */
+      --neu-bg:#eef0f5;      /* "中立"标签的底色：淡灰 */
+    }
+
+    /* * 表示所有元素；box-sizing:border-box 让 padding 和边框算在宽度里，布局更好算 */
+    *{box-sizing:border-box}
+
+    /* 页面整体：铺满屏幕、内容水平居中 */
+    body{
+      margin:0;                                        /* 去掉浏览器默认的 8px 外边距 */
+      min-height:100vh;                                /* 至少占满一屏高，背景才不会中途断掉 */
+      padding:32px 16px 56px;                          /* 上 32、左右 16、下 56 的内边距 */
+      font-family:"Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;  /* 中文优先微软雅黑，其次苹方，最后系统默认 */
+      background:radial-gradient(1200px 500px at 50% -10%, #e7edff 0%, var(--bg) 55%);
+      /* ↑ 顶部一团淡蓝的径向渐变，往下过渡到页面底色，比纯色有点层次 */
+      color:var(--ink);                                /* 全局文字颜色 */
+      display:flex;                                    /* 用弹性布局做水平居中 */
+      justify-content:center;                          /* 主轴（水平）居中 */
+    }
+
+    /* 内容容器：限制最大宽度，屏幕再宽也不会拉得难看 */
+    .wrap{width:100%; max-width:780px}
+
+    /* 页头区域：标题和副标题居中 */
+    header{text-align:center; margin-bottom:22px}
+
+    h1{font-size:23px; margin:0 0 8px; letter-spacing:.3px}   /* 主标题：23 号字，字间距稍微拉开一点更清爽 */
+    h1 .q{color:var(--brand)}                                 /* 标题里的模型名用主色突出 */
+    .sub{color:var(--muted); font-size:13.5px; margin:0}      /* 副标题：灰色小字 */
+
+    /* 白色卡片：整个表单都装在里面 */
+    .card{
+      background:var(--card);                                  /* 白底 */
+      border:1px solid var(--line);                            /* 1 像素浅灰边框 */
+      border-radius:16px;                                      /* 16 像素圆角 */
+      padding:22px;                                            /* 内边距 */
+      box-shadow:0 8px 30px rgba(28,35,51,.07);                /* 淡淡的投影，让卡片"浮"起来 */
+    }
+
+    /* "电影评价"这几个小标题 */
+    label.field{display:block; font-size:13px; font-weight:600; color:var(--muted); margin-bottom:8px}
+
+    /* 多行输入框 */
+    textarea{
+      width:100%;                                              /* 占满卡片宽度 */
+      min-height:104px;                                        /* 最少 104 像素高，能写两三行 */
+      resize:vertical;                                         /* 只允许上下拖动调整高度，横向拖会破坏布局 */
+      padding:13px 14px;                                       /* 内边距，文字不贴边 */
+      font:inherit;                                            /* 继承页面的字体设置（否则默认是等宽字体） */
+      font-size:15px;                                          /* 输入文字 15 号 */
+      line-height:1.6;                                         /* 行高 1.6 倍，读起来松快 */
+      color:var(--ink);                                        /* 输入的文字颜色 */
+      border:1.5px solid var(--line);                          /* 1.5 像素边框 */
+      border-radius:11px;                                      /* 圆角 */
+      outline:none;                                            /* 去掉浏览器默认的聚焦外框，改用下面的阴影 */
+      transition:border-color .15s, box-shadow .15s;           /* 边框和阴影变化用 0.15 秒过渡，更自然 */
+      background:#fbfcfe;                                      /* 比卡片略灰一点的底色，有"可输入"的暗示 */
+    }
+    /* 输入框被点中（获得焦点）时的样子 */
+    textarea:focus{border-color:var(--brand); box-shadow:0 0 0 4px rgba(59,110,246,.12); background:#fff}
+    /* ↑ 边框变蓝，外面套一圈 4 像素的淡蓝光晕，底色变白，明确告诉用户"正在这里输入" */
+
+    /* 三个示例胶囊的容器 */
+    .chips{display:flex; flex-wrap:wrap; gap:8px; margin:11px 0 4px}   /* flex 横排，wrap 一行放不下就换行，gap 间距 8 */
+
+    /* 单个示例胶囊 */
+    .chip{
+      font-size:12.5px;                                        /* 小字 */
+      color:var(--muted);                                      /* 灰字 */
+      background:#f2f5fc;                                      /* 淡蓝底 */
+      border:1px solid var(--line);                            /* 细边框 */
+      padding:5px 11px;                                        /* 内边距，做成胶囊形状 */
+      border-radius:20px;                                      /* 大圆角 = 胶囊 */
+      cursor:pointer;                                          /* 鼠标移上去变成小手，提示可点 */
+      transition:.15s;                                         /* 所有属性 0.15 秒过渡 */
+    }
+    /* 鼠标悬停时的样子 */
+    .chip:hover{color:var(--brand); border-color:#c6d6ff; background:#eaf0ff}
+    /* ↑ 文字变蓝、边框变蓝、底色加深，给出"可以点"的反馈 */
+
+    /* 底部那一行：左边开关，右边按钮 */
+    .bar{display:flex; align-items:center; justify-content:space-between; gap:14px; margin-top:16px; flex-wrap:wrap}
+    /* ↑ 两端对齐（开关在最左、按钮在最右），垂直居中，屏幕太窄时允许换行 */
+
+    /* 开关的外层标签 */
+    .switch{display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); cursor:pointer; user-select:none}
+    /* ↑ user-select:none 防止双击时把文字选中，看起来更像原生开关 */
+
+    .switch input{display:none}   /* 把真正的复选框藏起来，只显示我们画的轨道和小圆点 */
+
+    /* 开关的轨道 */
+    .track{width:38px; height:21px; border-radius:20px; background:#d6dce8; position:relative; transition:.2s}
+    /* ↑ 38x21 的胶囊，灰色表示"关"；position:relative 是为了让小圆点用绝对定位摆在上面 */
+
+    /* 轨道上的小圆点（用伪元素画，不用额外标签） */
+    .track::after{
+      content:"";                                              /* 伪元素必须有 content，空字符串即可 */
+      position:absolute;                                       /* 相对轨道定位 */
+      top:2.5px; left:2.5px;                                   /* 距顶部和左边各 2.5 像素，垂直居中 */
+      width:16px; height:16px;                                 /* 圆点大小 */
+      border-radius:50%;                                       /* 50% 圆角 = 正圆 */
+      background:#fff;                                         /* 白色的点 */
+      box-shadow:0 1px 3px rgba(0,0,0,.25);                    /* 一点点阴影，更立体 */
+      transition:.2s;                                          /* 滑动动画 */
+    }
+    /* 勾选之后：轨道变蓝 */
+    .switch input:checked + .track{background:var(--brand)}
+    /* ↑ "+" 是相邻兄弟选择器：选中"紧跟在被勾选的 input 后面的 .track" */
+
+    /* 勾选之后：小圆点往右滑 17 像素 */
+    .switch input:checked + .track::after{transform:translateX(17px)}
+
+    /* 主按钮 */
+    button.go{
+      border:0;                                                /* 去掉默认边框 */
+      cursor:pointer;                                          /* 手型光标 */
+      font:inherit; font-size:15px; font-weight:600;           /* 继承字体，15 号，半粗 */
+      color:#fff;                                              /* 白字 */
+      background:linear-gradient(180deg,var(--brand),var(--brand-2));  /* 从上到下由亮到暗的蓝色渐变 */
+      padding:11px 26px;                                       /* 内边距，把按钮撑大 */
+      border-radius:11px;                                      /* 圆角 */
+      box-shadow:0 4px 14px rgba(59,110,246,.32);              /* 蓝色投影，有发光感 */
+      transition:.15s;                                         /* 悬停动画 */
+    }
+    /* 悬停：整体上移 1 像素、投影变大，像被按下去前的"抬起来" */
+    button.go:hover{transform:translateY(-1px); box-shadow:0 6px 18px rgba(59,110,246,.4)}
+
+    /* 禁用（正在生成时）：半透明 + 不允许点 + 取消上移效果 */
+    button.go:disabled{opacity:.6; cursor:not-allowed; transform:none; box-shadow:none}
+
+    /* 结果区外层 */
+    .out{margin-top:20px; border-top:1px dashed var(--line); padding-top:18px}
+    /* ↑ 上面一条虚线分隔，和输入区分开 */
+
+    /* 结果区顶部那一行（标签 + 计时） */
+    .out-head{display:flex; align-items:center; gap:10px; margin-bottom:10px; min-height:26px}
+    /* ↑ min-height 保证即使没有标签，这一行也不会塌下去导致页面跳动 */
+
+    /* 判定结果的彩色标签 */
+    .badge{
+      font-size:12.5px; font-weight:700;                       /* 小字加粗 */
+      padding:4px 12px;                                        /* 内边距 */
+      border-radius:20px;                                      /* 胶囊形 */
+      background:var(--neu-bg); color:var(--neu);              /* 默认是"中立"的灰 */
+      opacity:0;                                               /* 一开始完全透明（占位但不显示） */
+      transition:.25s;                                         /* 淡入动画 */
+    }
+    .badge.show{opacity:1}                                     /* 加上 show 类才现身 */
+    .badge.pos{background:var(--pos-bg); color:var(--pos)}     /* 正面：淡绿底 + 绿字 */
+    .badge.neg{background:var(--neg-bg); color:var(--neg)}     /* 负面：淡红底 + 红字 */
+
+    /* 右上角的计时器 */
+    .timer{
+      margin-left:auto;                                        /* 自动撑到最右边 */
+      font-size:12px; color:var(--muted);                       /* 灰色小字 */
+      font-variant-numeric:tabular-nums;                        /* 数字等宽，计时时不会左右抖动 */
+    }
+
+    /* 显示模型输出的区域 */
+    pre.text{
+      margin:0;                                                /* 去掉 pre 默认外边距 */
+      white-space:pre-wrap;                                    /* 保留换行和空格，但超长行自动折行 */
+      word-break:break-word;                                   /* 长单词也能断开，防止撑破卡片 */
+      font:inherit; font-size:14.5px;                           /* 继承字体，14.5 号 */
+      line-height:1.75;                                        /* 行高 1.75 倍，长段落好读 */
+      color:#2b3446;                                           /* 正文深灰蓝 */
+      background:#fafbfe;                                      /* 浅底 */
+      border:1px solid var(--line);                            /* 细边框 */
+      border-radius:11px;                                      /* 圆角 */
+      padding:13px 15px;                                       /* 内边距 */
+      min-height:86px;                                         /* 最少 86 像素高，空的时候也有个框 */
+      max-height:340px;                                        /* 最高 340 像素，超了内部滚动，页面不会无限变长 */
+      overflow:auto;                                           /* 超出部分出滚动条 */
+    }
+    /* 还没出结果时的占位文字样式 */
+    pre.text.placeholder{color:#a8b1c4}                         /* 更浅的灰，一眼看出是提示文字 */
+
+    /* 页脚 */
+    footer{text-align:center; color:#9aa4b8; font-size:12px; margin-top:18px; line-height:1.7}
+  </style>
+</head>
+<body>
+  <!-- 整个页面只有一个容器，所有内容都在里面 -->
+  <div class="wrap">
+
+    <!-- ============ 页头 ============ -->
+    <header>
+      <h1><span class="q">Qwen2.5-1.5B</span> 电影评论情感分类</h1>
+      <!-- ↑ 模型名用 span 包起来单独上色 -->
+      <p class="sub">输入一条影评，模型判断它是正面、负面还是中立</p>
+    </header>
+
+    <!-- ============ 主卡片 ============ -->
+    <div class="card">
+
+      <!-- 输入区：label 的 for 指向 textarea 的 id，点文字也能聚焦输入框 -->
+      <label class="field" for="txt">电影评价</label>
+      <textarea id="txt" placeholder="例如：这部电影真是太差劲，我非常不喜欢！"></textarea>
+      <!-- ↑ placeholder 是输入框空着时的灰色提示文字 -->
+
+      <!-- 三个示例：data-t 属性里存着点一下要填进去的文本 -->
+      <div class="chips">
+        <span class="chip" data-t="这部电影真是太差劲，我非常不喜欢！">很差的影评</span>
+        <span class="chip" data-t="演技在线，剧情紧凑，值回票价，强烈推荐！">很好的影评</span>
+        <span class="chip" data-t="电影时长 128 分钟，下周一开始点映。">中性的影评</span>
+      </div>
+
+      <!-- 底部操作行 -->
+      <div class="bar">
+        <!-- 快速模式开关：外层 label 让点文字也能切换；里面的 input 被 CSS 藏起来了 -->
+        <label class="switch">
+          <input type="checkbox" id="fast">
+          <span class="track"></span>
+          <span>快速模式（Ollama，快 15 倍）</span>
+        </label>
+        <!-- 主按钮 -->
+        <button class="go" id="go">开始分析</button>
+      </div>
+
+      <!-- 结果区 -->
+      <div class="out">
+        <div class="out-head">
+          <span class="badge" id="badge">—</span>               <!-- 判定标签，初始隐藏 -->
+          <span class="timer" id="timer"></span>                <!-- 计时器 -->
+        </div>
+        <pre class="text placeholder" id="result">结果会显示在这里…</pre>
+        <!-- ↑ 用 pre 而不是 div：pre 会原样保留换行，模型吐出来的排版不会被打乱 -->
+      </div>
+
+    </div>
+
+    <!-- ============ 页脚说明 ============ -->
+    <footer>
+      模型：Qwen2.5-1.5B-Instruct（本机 CPU 推理）· 模板：判断文本属于正面 / 负面 / 中立<br>
+      <!-- ↑ <br> 强制换行 -->
+      提示：首次点击要等模型加载；文字是一个一个蹦出来的，说明在流式生成
+    </footer>
+  </div>
+
+  <script>
+    // ============ 拿到页面上要操作的几个元素 ============
+    const txt = document.getElementById('txt');        // 输入框
+    const go = document.getElementById('go');          // "开始分析"按钮
+    const fast = document.getElementById('fast');      // "快速模式"复选框
+    const result = document.getElementById('result');  // 结果显示区
+    const badge = document.getElementById('badge');    // 判定标签
+    const timer = document.getElementById('timer');    // 计时器
+
+    // ============ 点击示例胶囊就把它填进输入框 ============
+    document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
+      // querySelectorAll 选出所有 .chip，forEach 给每一个都绑一个点击事件
+      txt.value = c.dataset.t;                         // dataset.t 读的就是 data-t 属性的值
+      txt.focus();                                     // 让光标停在输入框里，方便继续改
+    }));
+
+    // ============ 根据生成出来的文字，设置彩色标签 ============
+    function setBadge(text){
+      const m = text.match(/负面|正面|中立/);           // 用正则找这段文字里第一个出现的类别词
+      badge.className = 'badge';                       // 先把类名重置成只有 badge（相当于清掉上一次的颜色）
+      if(!m) return;                                   // 还没出现任何类别词，就先不显示
+      badge.textContent = m[0];                        // 把找到的词（负面/正面/中立）显示在标签里
+      badge.classList.add('show', m[0] === '正面' ? 'pos' : m[0] === '负面' ? 'neg' : 'neu');
+      // ↑ show 让它淡入；三元运算根据是哪个词，分别加上绿/红/灰的类
+    }
+
+    // ============ 核心：点按钮后发起请求并接收流式结果 ============
+    async function run(){
+      const text = txt.value.trim();                   // 取输入内容并去掉首尾空白
+      if(!text){ txt.focus(); return; }                // 空输入就直接返回，并把光标定位到输入框
+
+      go.disabled = true;                              // 禁用按钮，防止重复点击（也防止同时跑两份）
+      go.textContent = '分析中…';                       // 按钮文字变成"分析中"
+      result.className = 'text';                       // 去掉 placeholder 类，让文字变成正常颜色
+      result.textContent = '';                         // 清空上次的结果
+      badge.className = 'badge';                       // 隐藏上次的标签
+      const t0 = performance.now();                    // 记下开始时间（毫秒，比 Date.now 精度高）
+      timer.textContent = '';                          // 清空计时显示
+      const tick = setInterval(() => {                 // 每 100 毫秒刷新一次计时
+        timer.textContent = ((performance.now() - t0) / 1000).toFixed(1) + ' s';  // 换算成秒，保留一位小数
+      }, 100);
+
+      let acc = '';                                    // 累积已经收到的文字
+      try{
+        const res = await fetch('/api/classify', {     // 向自己的后端发 POST 请求
+          method: 'POST',                              // 用 POST（后端只接受 POST）
+          headers: {'Content-Type': 'application/json'},  // 告诉后端"我发的是 JSON"
+          body: JSON.stringify({text, fast: fast.checked})  // 把输入和开关状态打包成 JSON 字符串
+        });
+
+        if(res.status === 400){                        // 400 表示后端认为输入有问题
+          const j = await res.json();                  // 读后端返回的错误信息
+          acc = '[提示] ' + j.error;                   // 拼成提示文字
+        }else{
+          const reader = res.body.getReader();         // 拿到"流"的读取器，可以一段一段读
+          const dec = new TextDecoder('utf-8');        // 把字节流按 UTF-8 解码成文字
+          while(true){                                 // 一直读到结束
+            const {done, value} = await reader.read();  // 读一段；done 为 true 说明读完了
+            if(done) break;                            // 读完了就跳出循环
+            acc += dec.decode(value, {stream: true});   // 解码这一段；stream:true 表示"后面还有"，避免把多字节汉字切坏
+            result.textContent = acc;                  // 把累积的文字显示到页面上
+            result.scrollTop = result.scrollHeight;    // 自动滚到底部，保证最新内容可见
+            setBadge(acc);                             // 每次更新都检查一下有没有出现类别词，出现了就上色
+          }
+        }
+      }catch(e){                                       // 网络错误、后端崩溃等都会走到这里
+        acc += '\n\n[连接失败] 后端进程可能已经退出（比如 PyCharm 里点了红色的停止按钮），' +
+               '看一下运行窗口的报错，然后重新启动。\n原始错误：' + e.message;
+        // ↑ 把可能的原因写清楚，别只留一句 network error
+      }finally{                                        // 不管成功失败都会执行
+        clearInterval(tick);                           // 停掉计时器
+        result.textContent = acc || '(没有返回内容)';   // 显示最终内容；万一什么都没有，给个占位说明
+        if(!acc) result.classList.add('placeholder');  // 空结果时恢复灰色提示样式
+        setBadge(acc);                                 // 最后再判定一次标签（防止最后一段才出现类别词）
+        go.disabled = false;                           // 按钮恢复可点
+        go.textContent = '开始分析';                    // 按钮文字恢复
+      }
+    }
+
+    go.addEventListener('click', run);                 // 点按钮就跑 run()
+
+    txt.addEventListener('keydown', e => {             // 键盘事件
+      if((e.ctrlKey || e.metaKey) && e.key === 'Enter') run();  // Ctrl+Enter（Mac 上是 Cmd+Enter）也能提交
+    });
+  </script>
+</body>
+</html>
